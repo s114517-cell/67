@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>生日月份影視查詢 - 三大領域黃金組合版</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #000; color: #fff; text-align: center; margin: 0; padding: 0; }
+    h1 { margin-top: 30px; }
+    select, button { padding: 12px 24px; margin: 10px; font-size: 18px; border-radius: 6px; cursor: pointer; }
+    #searchControls { padding: 20px; }
+    
+    /* 滿版經典場景 */
+    #classicScreen { 
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: black;
+      display: flex; justify-content: center; align-items: center; 
+      opacity: 0; pointer-events: none; transition: opacity 1.5s ease; z-index: 10; 
+    }
+    #classicScreen.active { opacity: 1; pointer-events: auto; }
+    #classicScreen img { max-width: 90%; max-height: 90%; border: 5px solid #fff; box-shadow: 0 0 20px rgba(255,255,255,0.5); }
+    
+    /* 結果呈現區 */
+    #result { display: none; padding: 20px; max-width: 1000px; margin: 0 auto; }
+    .movies-container { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; margin-top: 20px; }
+    .work { 
+      background: #111; border: 1px solid #333; border-radius: 8px; padding: 15px; width: 260px; text-align: left;
+      opacity: 0; transform: translateY(20px); transition: opacity 1.5s ease, transform 1.5s ease; 
+    }
+    .work.visible { opacity: 1; transform: translateY(0); }
+    .work img { width: 100%; height: 350px; object-fit: cover; border-radius: 4px; }
+    .work h3 { margin: 10px 0 5px; font-size: 1.2rem; }
+    
+    /* 分類標籤樣式 */
+    .work .badge { display: inline-block; padding: 3px 8px; font-size: 0.75rem; border-radius: 4px; margin-bottom: 8px; font-weight: bold; text-transform: uppercase; }
+    .work .badge.movie { background: #00bcd4; color: #000; }
+    .work .badge.anime { background: #ff9800; color: #000; }
+    .work .badge.disney { background: #e91e63; color: #fff; }
+    
+    .work .desc { font-size: 0.95rem; color: #ccc; line-height: 1.4; }
+    
+    #exitBtn { display: none; margin: 40px auto; padding: 12px 30px; font-size: 18px; background: #e50914; color: #fff; border: none; border-radius: 5px; }
+    #exitBtn:hover { background: #ff1523; }
+  </style>
+</head>
+<body>
+
+  <div id="searchControls">
+    <h1>🎂 生日月份影視查詢</h1>
+    <p>選擇你的生日月份，開啟專屬的【1部真人電影 + 1部日本動漫 + 1部迪士尼動畫】夢幻片單！</p>
+    
+    <select id="month">
+      <option value="">選擇你的生日月份</option>
+      <option value="01">1 月</option>
+      <option value="02">2 月</option>
+      <option value="03">3 月</option>
+      <option value="04">4 月</option>
+      <option value="05">5 月</option>
+      <option value="06">6 月</option>
+      <option value="07">7 月</option>
+      <option value="08">8 月</option>
+      <option value="09">9 月</option>
+      <option value="10">10 月</option>
+      <option value="11">11 月</option>
+      <option value="12">12 月</option>
+    </select>
+    
+    <button onclick="checkBirthdayMonth()">開啟月份密碼</button>
+  </div>
+  
+  <!-- 第一階段：真人電影經典場景開場 -->
+  <div id="classicScreen">
+    <img id="classicImage" src="" alt="經典場景">
+    <audio id="bgm"></audio>
+  </div>
+  
+  <!-- 第二階段：結果顯示區 -->
+  <div id="result">
+    <h2>✨ 你的生日月份代表作品 ✨</h2>
+    <div class="movies-container" id="moviesContainer"></div>
+  </div>
+  
+  <button id="exitBtn" onclick="goHome()">回到首頁</button>
+
+  <script>
+    // --- 【12個月 x 1電影 + 1動漫 + 1迪士尼 終極資料庫】 ---
+    const movieDatabase = {
+      "01": [
+        { "type": "真人電影", "title": "教父", "poster": "https://upload.wikimedia.org/wikipedia/en/1/1c/Godfather_ver1.jpg", "classic": "https://upload.wikimedia.org/wikipedia/en/0/0c/Godfather_part1_scene.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3", "description": "尊嚴與家族的極致交織，影史無可撼動的黑幫史詩神作。" },
+        { "type": "日本動漫", "title": "灌籃高手", "poster": "https://upload.wikimedia.org/wikipedia/zh/d/d4/Slam_Dunk_poster.jpg", "description": "湘北籃球隊的熱血青春，櫻木與流川楓承載無數人的籃球夢。" },
+        { "type": "迪士尼動畫", "title": "獅子王", "poster": "https://upload.wikimedia.org/wikipedia/en/3/3d/The_Lion_King_poster.jpg", "description": "辛巴的榮耀王國成長史，迪士尼手繪動畫時期的巔峰傳奇。" }
+      ],
+      "02": [
+        { "type": "真人電影", "title": "鐵達尼號", "poster": "https://upload.wikimedia.org/wikipedia/en/2/2e/Titanic_poster.jpg", "classic": "https://upload.wikimedia.org/wikipedia/en/1/1f/Titanic_Jack_Rose.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3", "description": "在世紀災難面前，見證傑克與蘿絲永恆不滅的極致浪漫愛情。" },
+        { "type": "日本動漫", "title": "鬼滅之刃", "poster": "https://upload.wikimedia.org/wikipedia/zh/d/d2/Demon_Slayer_Kimetsu_no_Yaiba_manga_volume_1.jpg", "description": "炭治郎與禰豆子的羈絆之戰，絢麗的水之呼吸，全球現象級動漫。" },
+        { "type": "迪士尼動畫", "title": "冰雪奇緣", "poster": "https://upload.wikimedia.org/wikipedia/en/0/05/Frozen_(2013)_film_poster.jpg", "description": "艾莎與安娜的姊妹情深，風靡全球的魔幻冰雪世界與神曲 Let It Go。" }
+      ],
+      "03": [
+        { "type": "真人電影", "title": "阿甘正傳", "poster": "https://upload.wikimedia.org/wikipedia/en/6/67/Forrest_Gump_poster.jpg", "classic": "https://upload.wikimedia.org/wikipedia/commons/c/ca/Forrest_Gump_bench.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3", "description": "『人生就像一盒巧克力。』跟著阿甘單純的腳步奔跑，見證大時代。" },
+        { "type": "日本動漫", "title": "航海王 ONE PIECE", "poster": "https://upload.wikimedia.org/wikipedia/zh/b/b5/One_Piece_comic_vol_1.jpg", "description": "草帽一行人的偉大航道之旅：『我要成為海賊王！』關於夢想的史詩。" },
+        { "type": "迪士尼動畫", "title": "阿拉丁", "poster": "https://upload.wikimedia.org/wikipedia/en/c/c8/Aladdin_poster.jpg", "description": "乘著魔毯翱翔天際，神燈精靈大顯神威，充滿異國色彩的浪漫冒險。" }
+      ],
+      "04": [
+        { "type": "真人電影", "title": "全面啟動", "poster": "https://upload.wikimedia.org/wikipedia/en/2/2e/Inception_(2010)_theatrical_poster.jpg", "classic": "https://upload.wikimedia.org/wikipedia/en/7/7f/Inception_spinning_top.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3", "description": "潛入夢境深層偷取機密的燒腦神作。旋轉的陀螺究竟停下了沒？" },
+        { "type": "日本動漫", "title": "進擊的巨人", "poster": "https://upload.wikimedia.org/wikipedia/zh/a/a3/Attack_on_Titan_vol_1.jpg", "description": "高牆內的絕望與牆外的殘酷真相，探討自由與戰爭的神級宏大敘事。" },
+        { "type": "迪士尼動畫", "title": "動物方城市", "poster": "https://upload.wikimedia.org/wikipedia/en/e/ea/Zootopia_poster.jpg", "description": "哈茱蒂兔子警官與狐狸尼克的爆笑搭檔，幽默中帶有深意的現代都市。" }
+      ],
+      "05": [
+        { "type": "真人電影", "title": "星際大戰：帝國大反擊", "poster": "https://upload.wikimedia.org/wikipedia/en/3/3c/SW_-_Empire_Strikes_Back.jpg", "classic": "https://upload.wikimedia.org/wikipedia/en/2/2f/Darth_Vader_Luke.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-5.mp3", "description": "科幻殿堂巨作，黑武士揭露震驚影史的血緣秘密：『我是你的父親。』" },
+        { "type": "日本動漫", "title": "火影忍者", "poster": "https://upload.wikimedia.org/wikipedia/zh/c/c7/Naruto_Volume_1_cover.jpg", "description": "漩渦鳴人的忍道與友情羈絆，熱血忍術大戰與火之意志的偉大傳承。" },
+        { "type": "迪士尼動畫", "title": "美女與野獸", "poster": "https://upload.wikimedia.org/wikipedia/en/7/7c/Beauty_and_the_Beast_(1991_poster).jpg", "description": "貝兒與野獸在華麗宴會廳的經典共舞，破除魔咒的真愛傳奇動畫。" }
+      ],
+      "06": [
+        { "type": "真人電影", "title": "侏羅紀公園", "poster": "https://upload.wikimedia.org/wikipedia/en/e/e7/Jurassic_Park_poster.jpg", "classic": "https://upload.wikimedia.org/wikipedia/en/9/9d/Jurassic_Park_T_Rex.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-6.mp3", "description": "開啟全球恐龍熱潮的跨時代震撼。名言：『生命自有出路。』" },
+        { "type": "日本動漫", "title": "名偵探柯南", "poster": "https://upload.wikimedia.org/wikipedia/zh/1/14/Case_Closed_volume_1.jpg", "description": "外表看似小孩，智慧卻過於常人的名偵探。真相永遠只有一個！" },
+        { "type": "迪士尼動畫", "title": "玩具總動員", "poster": "https://upload.wikimedia.org/wikipedia/en/0/0a/Toy_Story_logo_and_poster.jpg", "description": "皮克斯與迪士尼的起點，胡迪與巴斯的冒險：『飛向宇宙，浩瀚無垠！』" }
+      ],
+      "07": [
+        { "type": "真人電影", "title": "黑暗騎士", "poster": "https://upload.wikimedia.org/wikipedia/en/8/8a/Dark_Knight.jpg", "classic": "https://upload.wikimedia.org/wikipedia/en/0/0c/Joker_Heath_Ledger.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-7.mp3", "description": "希斯萊傑完美的 Joker 演繹，高譚市正義與混亂對決的最高巔峰。" },
+        { "type": "日本動漫", "title": "咒術迴戰", "poster": "https://upload.wikimedia.org/wikipedia/zh/4/46/Jujutsu_Kaisen_volume_1_cover.jpg", "description": "誤入詛咒世界的虎杖悠仁，與最強導師五條悟展開的超帥氣高速戰鬥。" },
+        { "type": "迪士尼動畫", "title": "魔髮奇緣", "poster": "https://upload.wikimedia.org/wikipedia/en/a/a8/Tangled_poster.jpg", "description": "樂佩公主揮舞黃金長髮衝出高塔，夜空中萬盞天燈齊放的絕美視覺名場面。" }
+      ],
+      "08": [
+        { "type": "真人電影", "title": "駭客任務", "poster": "https://upload.wikimedia.org/wikipedia/en/c/c1/The_Matrix_Poster.jpg", "classic": "https://upload.wikimedia.org/wikipedia/en/a/ba/The_Matrix_Bullet_Time.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3", "description": "科幻動作片分水嶺，經典的下腰躲子彈。你要吞下紅膠囊還是藍膠囊？" },
+        { "type": "日本動漫", "title": "你的名字", "poster": "https://upload.wikimedia.org/wikipedia/en/3/30/Youre_Name_poster.png", "description": "新海誠現象級浪漫神作，璀璨彗星下的靈魂互換與跨越時空的揪心尋覓。" },
+        { "type": "迪士尼動畫", "title": "怪獸電力公司", "poster": "https://upload.wikimedia.org/wikipedia/en/6/63/Monsters_Inc.JPG", "description": "收集小孩尖叫轉換為電力的怪獸世界，毛怪、大眼仔與萌翻天的小女孩阿布。" }
+      ],
+      "09": [
+        { "type": "真人電影", "title": "神鬼認證", "poster": "https://upload.wikimedia.org/wikipedia/en/a/ae/BourneIdentityfilm.jpg", "classic": "https://upload.wikimedia.org/wikipedia/en/2/25/Bourne_identity_ver1.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-9.mp3", "description": "麥特戴慢主演，寫實特務動作片標竿，行雲流水的近身格鬥與失憶謎團。" },
+        { "type": "日本動漫", "title": "獵人 HUNTER×HUNTER", "poster": "https://upload.wikimedia.org/wikipedia/zh/f/f6/Hunter_%C3%97_Hunter_vol_1.jpg", "description": "小傑與奇犽的冒險，縝密無比的「念能力」系統，動漫界智鬥的天花板。" },
+        { "type": "迪士尼動畫", "title": "腦筋急轉彎", "poster": "https://upload.wikimedia.org/wikipedia/en/0/0a/Inside_Out_Main_Poster.jpg", "description": "將大腦中的樂樂、憂憂等情緒擬人化，讓無數大人落淚的笑中帶淚神作。" }
+      ],
+      "10": [
+        { "type": "真人電影", "title": "小丑", "poster": "https://upload.wikimedia.org/wikipedia/en/e/e1/Joker_(2019_film)_poster.jpg", "classic": "https://upload.wikimedia.org/wikipedia/en/5/5a/Joker_stairs_dance.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-10.mp3", "description": "深刻描繪社會邊緣人如何步步走向瘋狂，階級撕裂下化身犯罪王子的輓歌。" },
+        { "type": "日本動漫", "title": "新世紀福音戰士 EVA", "poster": "https://upload.wikimedia.org/wikipedia/zh/2/29/Neon_Genesis_Evangelion_theatrical_poster.jpg", "description": "神經質少年駕駛巨大兵器的孤獨、存在主義反思與劃時代的意識流神作。" },
+        { "type": "迪士尼動畫", "title": "尋夢歷險記 (可可夜總會)", "poster": "https://upload.wikimedia.org/wikipedia/en/9/98/Coco_(2017_film)_poster.jpg", "description": "斑斕絢麗的墨西哥亡靈節世界，探討親情、記憶，『真正的死亡是世界上沒有人記得你。』" }
+      ],
+      "11": [
+        { "type": "真人電影", "title": "哈利波特：神秘的魔法石", "poster": "https://upload.wikimedia.org/wikipedia/en/3/3a/Harry_Potter_and_the_Philosopher%27s_Stone_movie.jpg", "classic": "https://upload.wikimedia.org/wikipedia/en/d/d7/Harry_Potter_Sorcerers_Stone.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-11.mp3", "description": "魔法史詩的起點，斜角巷與九又四分之三月台，『你是一個巫師，哈利。』" },
+        { "type": "日本動漫", "title": "鋼之鍊金術師", "poster": "https://upload.wikimedia.org/wikipedia/zh/4/4e/Hagane_no_Renkinjutsushi_volume_1_cover.jpg", "description": "愛德華與阿爾馮斯兄弟的鍊金術旅程，對「等價交換」代價的終極體悟。" },
+        { "type": "迪士尼動畫", "title": "超人特攻隊", "poster": "https://upload.wikimedia.org/wikipedia/en/2/27/The_Incredibles_(2004_animated_feature_film).jpg", "description": "超人家族隱姓埋名後的搞笑職場復出，充滿美式復古風的精彩超能力大戰。" }
+      ],
+      "12": [
+        { "type": "真人電影", "title": "阿凡達", "poster": "https://upload.wikimedia.org/wikipedia/en/b/b0/Avatar-Teaser-Poster.jpg", "classic": "https://upload.wikimedia.org/wikipedia/en/9/9e/Avatar_jake_sully.jpg", "music": "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-12.mp3", "description": "潘朵拉星球的壯麗宏大世界，開啟全球 3D 視覺新紀元：『I see you.』" },
+        { "type": "日本動漫", "title": "七龍珠", "poster": "https://upload.wikimedia.org/wikipedia/zh/3/31/Dragon_Ball_vol_1.jpg", "description": "鳥山明不朽名作，悟空的熱血進化史與超級賽亞人，全球動漫的頂天柱。" },
+        { "type": "迪士尼動畫", "title": "超能陸戰隊 (大英雄天團)", "poster": "https://upload.wikimedia.org/wikipedia/en/4/4b/Big_Hero_6_(film)_poster.jpg", "description": "舊京山科技少年的復仇與釋懷，全網最暖心充氣機器人「杯麵」的終極治癒。" }
+      ]
+    };
+
+    // 核心查詢功能
+    function checkBirthdayMonth() {
+      const month = document.getElementById("month").value;
+      
+      if (!month) {
+        alert("請選擇你的生日月份！");
+        return;
+      }
+      
+      const movies = movieDatabase[month]; 
+      
+      document.getElementById("searchControls").style.display = "none";
+      
+      const firstMovie = movies[0]; // 第一部：真人電影
+      const classicScreen = document.getElementById("classicScreen");
+      const bgm = document.getElementById("bgm");
+      
+      // 設定真人電影大螢幕劇照與音樂
+      document.getElementById("classicImage").src = firstMovie.classic;
+      bgm.src = firstMovie.music;
+      
+      // 秀出螢幕並播音樂
+      classicScreen.classList.add("active");
+      if(firstMovie.music) {
+        bgm.play().catch(e => console.log("音樂播放受限:", e));
+      }
+      
+      // 動態生成後台三種不同種類的卡片
+      const container = document.getElementById("moviesContainer");
+      container.innerHTML = movies.map((m, index) => {
+        // 根據種類給予不同的標籤顏色
+        let badgeColorClass = "";
+        if (m.type === "真人電影") badgeColorClass = "movie";
+        else if (m.type === "日本動漫") badgeColorClass = "anime";
+        else if (m.type === "迪士尼動畫") badgeColorClass = "disney";
+
+        return `
+          <div class="work" id="work-${index}">
+            <img src="${m.poster}" alt="${m.title}">
+            <div><span class="badge ${badgeColorClass}">${m.type}</span></div>
+            <h3>${m.title}</h3>
+            <p class="desc">${m.description}</p>
+          </div>
+        `;
+      }).join('');
+      
+      // 動畫時序控制
+      setTimeout(() => {
+        classicScreen.classList.remove("active");
+        
+        let fadeAudio = setInterval(() => {
+          if (bgm.volume > 0.1) {
+            bgm.volume -= 0.1;
+          } else {
+            clearInterval(fadeAudio);
+            bgm.pause();
+            bgm.volume = 1.0; 
+          }
+        }, 100);
+
+        setTimeout(() => {
+          document.getElementById("result").style.display = "block";
+          
+          // 三種大作依序優雅淡入
+          setTimeout(() => { document.getElementById("work-0").classList.add("visible"); }, 200);
+          setTimeout(() => { document.getElementById("work-1").classList.add("visible"); }, 1700);
+          setTimeout(() => { document.getElementById("work-2").classList.add("visible"); }, 3200);
+          
+          // 出現首頁按鈕
+          setTimeout(() => {
+            document.getElementById("exitBtn").style.display = "block";
+          }, 4200);
+
+        }, 1500);
+      }, 4000); 
+    }
+
+    function goHome() {
+      const bgm = document.getElementById("bgm");
+      bgm.pause();
+      bgm.src = "";
+      
+      document.getElementById("month").value = "";
+      document.getElementById("moviesContainer").innerHTML = "";
+      
+      document.getElementById("result").style.display = "none";
+      document.getElementById("exitBtn").style.display = "none";
+      document.getElementById("searchControls").style.display = "block";
+    }
+  </script>
+</body>
+</html>
